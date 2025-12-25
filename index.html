@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>姓名性格百科</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;700&display=swap');
+        body {
+            font-family: 'Noto Sans SC', sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+            /* 避免移动端弹性滚动导致的背景断层 */
+            background-attachment: fixed;
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .result-animate {
+            animation: fadeInScale 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+        @keyframes fadeInScale {
+            from { opacity: 0; transform: scale(0.9); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        /* 移动端点击高亮清除 */
+        * { -webkit-tap-highlight-color: transparent; }
+    </style>
+</head>
+<body class="flex items-center justify-center p-4 sm:p-8">
+
+    <div class="max-w-md w-full glass-card rounded-3xl shadow-2xl p-6 sm:p-8 space-y-6 sm:space-y-8">
+        <!-- 头部 -->
+        <div class="text-center">
+            <h1 class="text-2xl sm:text-3xl font-bold text-gray-800 mb-2">姓名性格百科</h1>
+            <p class="text-gray-500 text-sm">输入你的名字，探索潜藏在文字里的性格奥秘</p>
+        </div>
+
+        <!-- 输入区域 -->
+        <div class="space-y-4">
+            <div class="relative">
+                <input type="text" id="nameInput" maxlength="10" 
+                    class="w-full px-5 py-3 sm:py-4 bg-gray-50 border border-gray-200 rounded-2xl focus:ring-4 focus:ring-blue-100 focus:border-blue-400 transition-all outline-none text-lg text-gray-700 placeholder-gray-400"
+                    placeholder="请输入姓名...">
+            </div>
+            <button onclick="analyzeName()" 
+                class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 sm:py-4 rounded-2xl shadow-lg transform active:scale-95 transition-all text-lg">
+                立即分析
+            </button>
+        </div>
+
+        <!-- 结果展示区域 (默认隐藏) -->
+        <div id="resultCard" class="hidden space-y-6 result-animate border-t pt-6">
+            <div class="text-center">
+                <span id="displayName" class="text-3xl sm:text-4xl font-black text-blue-600 block mb-2"></span>
+                <div id="tagCloud" class="flex flex-wrap justify-center gap-2 mb-4">
+                    <!-- 标签将在这里动态生成 -->
+                </div>
+            </div>
+
+            <div class="bg-blue-50 p-4 sm:p-5 rounded-2xl">
+                <h3 class="text-blue-800 font-bold mb-2 flex items-center">
+                    <span class="mr-2 text-lg">🔍</span> 深度描述
+                </h3>
+                <p id="description" class="text-blue-900 leading-relaxed text-sm sm:text-base"></p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 sm:gap-4">
+                <div class="bg-purple-50 p-3 sm:p-4 rounded-2xl text-center">
+                    <span class="block text-purple-800 font-bold text-xs sm:text-sm">幸运色</span>
+                    <span id="luckyColor" class="text-purple-600 font-medium text-sm sm:text-base"></span>
+                </div>
+                <div class="bg-orange-50 p-3 sm:p-4 rounded-2xl text-center">
+                    <span class="block text-orange-800 font-bold text-xs sm:text-sm">性格指数</span>
+                    <span id="personalityScore" class="text-orange-600 font-medium text-sm sm:text-base"></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 提示框 -->
+        <div id="alertBox" class="hidden fixed top-10 left-1/2 transform -translate-x-1/2 bg-red-500 text-white px-6 py-3 rounded-full shadow-lg z-50 text-sm whitespace-nowrap">
+            请输入有效的名字
+        </div>
+    </div>
+
+    <script>
+        const descriptions = [
+            "你是一个充满好奇心的人，总能在平凡的生活中发现惊喜。你拥有极强的适应能力，面对挑战总能保持冷静。",
+            "你具有天生的领导力，思维缜密且极具远见。朋友们常会被你的果敢和责任心所打动。",
+            "你内心温柔且感性，对艺术和美好事物有独特的见解。你擅长倾听，是大家心中最可靠的伙伴。",
+            "你充满活力且极具幽默感，是社交场合中的焦点。你的乐观精神总能感染身边的每一个人。",
+            "你是一个脚踏实地的人，追求效率和逻辑。你对自我要求极高，总是能在专业领域获得尊重。",
+            "你渴望自由且热爱冒险，不愿被常规所束缚。你的灵魂里藏着诗和远方。",
+            "你是一个内敛且深思熟虑的人，比起喧嚣更喜欢独处。你拥有惊人的洞察力。"
+        ];
+
+        const luckyColors = ["天蓝色", "珊瑚橙", "薄荷绿", "薰衣草紫", "琥珀金", "樱桃红", "珍珠白"];
+        const tags = ["创意者", "思想家", "执行力", "共情达人", "冒险家", "逻辑天才", "阳光青年", "完美主义者"];
+
+        function analyzeName() {
+            const name = document.getElementById('nameInput').value.trim();
+            const resultCard = document.getElementById('resultCard');
+            
+            if (!name) {
+                showAlert();
+                return;
+            }
+
+            // 简单的平滑滚动效果（针对移动端）
+            if (!resultCard.classList.contains('hidden')) {
+                resultCard.classList.add('hidden');
+                setTimeout(() => performAnalysis(name), 50);
+            } else {
+                performAnalysis(name);
+            }
+        }
+
+        function performAnalysis(name) {
+            const resultCard = document.getElementById('resultCard');
+            let seed = 0;
+            for (let i = 0; i < name.length; i++) {
+                seed += name.charCodeAt(i);
+            }
+
+            const descIdx = seed % descriptions.length;
+            const colorIdx = seed % luckyColors.length;
+            const score = 85 + (seed % 15);
+
+            const selectedTags = [];
+            const tempTags = [...tags];
+            for(let i=0; i<3; i++) {
+                const tagIdx = (seed + i) % tempTags.length;
+                selectedTags.push(tempTags[tagIdx]);
+            }
+
+            document.getElementById('displayName').innerText = name;
+            document.getElementById('description').innerText = descriptions[descIdx];
+            document.getElementById('luckyColor').innerText = luckyColors[colorIdx];
+            document.getElementById('personalityScore').innerText = score + "%";
+            
+            const tagContainer = document.getElementById('tagCloud');
+            tagContainer.innerHTML = '';
+            selectedTags.forEach(tag => {
+                const span = document.createElement('span');
+                span.className = 'px-3 py-1 bg-white border border-blue-200 text-blue-600 rounded-full text-xs font-bold shadow-sm';
+                span.innerText = tag;
+                tagContainer.appendChild(span);
+            });
+
+            resultCard.classList.remove('hidden');
+            
+            // 移动端自动滚动到结果区域
+            if (window.innerWidth < 768) {
+                setTimeout(() => {
+                    resultCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }, 100);
+            }
+        }
+
+        function showAlert() {
+            const alertBox = document.getElementById('alertBox');
+            alertBox.classList.remove('hidden');
+            setTimeout(() => alertBox.classList.add('hidden'), 2000);
+        }
+
+        document.getElementById('nameInput').addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') {
+                analyzeName();
+                this.blur(); // 收起移动端键盘
+            }
+        });
+    </script>
+</body>
+</html>
